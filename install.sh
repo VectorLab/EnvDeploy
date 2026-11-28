@@ -7,6 +7,8 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
+export DEBIAN_FRONTEND=noninteractive
+
 systemctl stop apache2 2>/dev/null || true
 systemctl disable apache2 2>/dev/null || true
 apt remove apache2 -y 2>/dev/null || true
@@ -37,7 +39,7 @@ case $ENV_SYS_DISTID in
   ;;
 esac
 
-apt update -y && apt dist-upgrade -y
+apt update -y && apt dist-upgrade -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold
 apt install -y nginx
 
 systemctl enable nginx
@@ -55,14 +57,14 @@ if ! grep -q 'BUN_INSTALL' ~/.bashrc 2>/dev/null; then
   } >> ~/.bashrc
 fi
 
-curl -fsSL https://deb.nodesource.com/setup_lts.x | bash -
+curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
 apt install -y nodejs
 
 npm install -g pnpm pm2
-pm2 startup
+pm2 startup systemd -u root --hp /root
 
 curl https://get.acme.sh | sh -s email=admin@example.com --force
 
 echo ""
 echo "Installation complete!"
-echo "Installed: git, screen, rsync, nginx, bun, node (LTS), npm, pnpm, pm2, acme.sh, build-essential, python3, sqlite3"
+echo "Installed: git, screen, rsync, nginx, bun, node 24 (LTS), npm, pnpm, pm2, acme.sh, build-essential, python3, sqlite3"

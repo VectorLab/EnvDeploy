@@ -1,7 +1,7 @@
 # EnvDeploy
 
 ## 概述
-本指南旨在指导矢量实验室如何初始化Debian 12 VPS。请各位实验委员注意，本脚本仅在该系统上进行过测试。
+本指南旨在指导矢量实验室如何初始化Debian 13 VPS。请各位实验委员注意，本脚本仅在该系统上进行过测试。
 
 ## 初始设置
 ### 系统更新
@@ -18,20 +18,38 @@ apt update -y && apt upgrade -y
 openssl rand -hex 16
 ```
 
+矢量实验室的正式服务器应改用SSH密钥登录并关闭密码登录。密钥与具体配置由实验室内部分发，不存放在本仓库
+
+### 升级到Debian 13
+部分服务商只提供Debian 11或12的镜像，需要先升级。脚本每次升级一个大版本，Debian 11需要运行两轮（11 → 12，重启，再运行一次到13）：
+
+```bash
+wget -N https://raw.githubusercontent.com/VectorLab/EnvDeploy/main/upgrade.sh
+bash upgrade.sh
+```
+
+升级在后台进行，SSH断线不会中断，重新连接后可用 `tail -f /var/log/envdeploy-upgrade.log` 查看进度。完成后按提示执行 `reboot`
+
 ## 开启BBR加速
 BBR是一种用于TCP网络拥塞控制的算法，可以显著提高网络传输速度。按照以下步骤开启BBR加速：
 
-1. 下载并安装BBR脚本：
+1. 写入配置并应用：
 
 ```bash
-wget -N --no-check-certificate https://raw.githubusercontent.com/chiakge/Linux-NetSpeed/master/tcp.sh
-chmod +x tcp.sh
-./tcp.sh
+cat > /etc/sysctl.d/99-bbr.conf <<'EOF'
+net.core.default_qdisc=fq
+net.ipv4.tcp_congestion_control=bbr
+EOF
+sysctl --system
 ```
 
-2. 在脚本菜单中，选择 **1 (BBR)**。大多数情况下，BBR已经默认开启，可以跳过此步骤
-3. 接下来，选择 **4 (开启BBR)**，然后选择 **10 (优化)**
-4. 同意重启以应用更改
+2. 确认已开启，输出应为 `bbr`：
+
+```bash
+sysctl net.ipv4.tcp_congestion_control
+```
+
+Debian 13自带的内核已包含BBR，无需更换内核或重启。注意Debian 13开机时只读取 `/etc/sysctl.d/`，不再读取 `/etc/sysctl.conf`，因此tcp.sh等把参数写进 `/etc/sysctl.conf` 的一键脚本在重启后会失效
 
 ## 安装Git和安装脚本运行
 为了运行必要的脚本，需要安装Git并克隆相应的仓库：
@@ -40,7 +58,7 @@ chmod +x tcp.sh
 apt install git -y
 git clone https://github.com/VectorLab/EnvDeploy
 cd EnvDeploy
-chmod +x install.sh html.sh node.sh php.sh
+chmod +x install.sh install/*.sh acme/*.sh cloudflare/*.sh
 ./install.sh
 ```
 
@@ -65,15 +83,15 @@ db.createUser({
 })
 ```
 
-或者可以运行[MongoDB设置脚本](data/mongodb_setup.sh)来直接设定内容
+或者可以运行[MongoDB安装脚本](install/mongodb.sh)来直接设定内容
 
 以上两者都须确保将 `[管理员密码]` ， `[数据库用户名]` 和 `[数据库密码]` 替换为需要的内容
 
 另外脚本还需注意赋予执行权限后运行：
 
 ```
-chmod +x /data/mongodb_setup.sh
-./data/mongodb_setup.sh
+chmod +x install/mongodb.sh
+./install/mongodb.sh
 ```
 
 
@@ -99,26 +117,28 @@ security:
 
 1. **静态网站配置** - 如果需要部署静态网站，使用以下命令：
 ```bash
-./html.sh
+./acme/html.sh
 ```
 
 2. **Node.js 应用配置** - 对于需要部署Node.js应用的情况，使用此命令：
 ```bash
-./node.sh
+./acme/node.sh
 ```
 
 3. **PHP 环境配置** - 如果项目是基于PHP的，执行下面的命令：
 ```bash
-./php.sh
+./acme/php.sh
 ```
 
 在执行上述任一命令后，输入项目的域名，并等待acme.sh完成Let's Encrypt证书的签发
+
+如果域名经过Cloudflare代理，改用 `cloudflare/` 目录下的同名脚本（`./cloudflare/html.sh`、`./cloudflare/node.sh`、`./cloudflare/php.sh`），按提示粘贴Cloudflare Origin证书
 
 ### 网站文件管理
 所有网站文件均存放在 `/websites` 目录中。根据你的域名，你可以在此目录下上传或修改网站文件
 
 ### Nginx 配置
-Nginx的配置文件位于 `/etc/nginx/sites-available/` 目录。按需修改配置文件，并重载Nginx以使更改生效。请注意，`/etc/nginx/sites-enabled/` 目录包含的是符号链接，不需要直接修改
+Nginx的配置文件位于 `/etc/nginx/conf.d/` 目录，每个站点一个 `[域名].conf`。按需修改配置文件，并重载Nginx以使更改生效
 
 ### Tyepcho 伪静态配置文件
 鉴于PHP环境多为typecho程序，已默认为php.sh脚本加上：
@@ -135,7 +155,7 @@ Nginx的配置文件位于 `/etc/nginx/sites-available/` 目录。按需修改�
 如果部署了Node.js应用，需要使用pm2来守护进程。使用以下命令启动Node.js应用：
 
 ```bash
-cd /websites/[域名] && pm2 start "yarn run start" --name [网站应用名字]
+cd /websites/[域名] && pm2 start "bun run start" --name [网站应用名字]
 ```
 
 确保将 `[域名]` 和 `[网站应用名字]` 替换为实际的域名和应用名

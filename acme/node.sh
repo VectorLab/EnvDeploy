@@ -84,12 +84,12 @@ EOF
 sudo nginx -t
 sudo systemctl reload nginx
 
-~/.acme.sh/acme.sh --register-account -m support@nebulo.cn
+~/.acme.sh/acme.sh --register-account -m support@nebulo.cn --server letsencrypt
 
 if [ "$is_subdomain" = true ]; then
-  ~/.acme.sh/acme.sh --issue -d $full_domain --webroot /websites/$full_domain
+  ~/.acme.sh/acme.sh --issue --server letsencrypt -d $full_domain --webroot /websites/$full_domain
 else
-  ~/.acme.sh/acme.sh --issue -d $domain -d www.$domain --webroot /websites/$domain
+  ~/.acme.sh/acme.sh --issue --server letsencrypt -d $domain -d www.$domain --webroot /websites/$domain
 fi
 
 ~/.acme.sh/acme.sh --install-cert -d $full_domain \
@@ -122,10 +122,6 @@ server {
   ssl_session_cache shared:SSL:10m;
   ssl_session_tickets off;
   ssl_buffer_size 4k;
-  ssl_stapling on;
-  ssl_stapling_verify on;
-  resolver 1.1.1.1 8.8.8.8 valid=300s;
-  resolver_timeout 5s;
 
   add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
   add_header X-Frame-Options "SAMEORIGIN" always;

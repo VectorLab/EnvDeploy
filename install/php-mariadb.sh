@@ -21,7 +21,7 @@ fi
 echo ""
 echo "Installing PHP..."
 apt update
-apt install -y php php-fpm php-mysql php-mbstring php-xml php-curl php-zip php-gd
+apt install -y php-cli php-fpm php-mysql php-mbstring php-xml php-curl php-zip php-gd
 
 PHP_VERSION=$(php -r 'echo PHP_VERSION;' | grep -oP "^\d+\.\d+")
 PHP_FPM_SERVICE="php${PHP_VERSION}-fpm"
@@ -33,7 +33,7 @@ sed -i 's/^listen.owner = www-data/listen.owner = nginx/' "$PHP_FPM_POOL"
 sed -i 's/^listen.group = www-data/listen.group = nginx/' "$PHP_FPM_POOL"
 
 systemctl enable "${PHP_FPM_SERVICE}"
-systemctl start "${PHP_FPM_SERVICE}"
+systemctl restart "${PHP_FPM_SERVICE}"
 
 echo "PHP ${PHP_VERSION} installed successfully (configured for nginx user)"
 echo ""
